@@ -1,0 +1,30 @@
+# The merge gate for this repo, run by the house Woodpecker server on llmbox
+# (elight/llmbox ADR-222). No webhook: an in-box poller notices branch heads
+# moving and triggers builds, so they arrive as `manual` events — hence
+# `manual` in `when:`. Poller registration is one env file:
+# elight/llmbox services/ci/watch/pi-llm-wiki.env
+#
+# FORK RULE (t_aadcebe0): judge OUR branch; never red on inherited upstream
+# debt. Measured 2026-12-10 in the gate's own image (node:24):
+#   pnpm install --frozen-lockfile  -> clean, 47s
+#   pnpm typecheck (tsc --noEmit)   -> exit 0, GREEN today, no ratchet needed
+#   pnpm test (vitest)              -> 4 known-red upstream tests:
+#       test/lint-okf.test.ts     (3 QMD-index tests: need the qmd binary)
+#       test/mcp-package.test.ts  (needs the published/packaged dist)
+#     Those need artifacts this container does not have; they are upstream's
+#     standing red, so the test leg stays out of this gate until they are
+#     paid down (re-add then, not before).
+
+when:
+  event: [push, pull_request, manual]
+
+labels:
+  role: fast
+
+steps:
+  - name: gate
+    image: node:24
+    commands:
+      - "corepack enable"
+      - "pnpm install --frozen-lockfile"
+      - "pnpm typecheck"
